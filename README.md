@@ -15,6 +15,7 @@
 3. compatible with all android version(frida supported).
 4. support loading as objection plugin ~
 5. pypi package has been released ~
+6. support prepend/append custom frida scripts ~
 
 ## Requires
 
@@ -39,29 +40,42 @@
 - Run `frida-dexdump` or `python3 main.py` to attach current frontmost application and dump dexs.
 
 - Or, use command arguments:  
-    ```
+```
     -n: [Optional] Specify target process name, when spawn mode, it requires an application package name. If not specified, use frontmost application.
     -p: [Optional] Specify pid when multiprocess. If not specified, dump all.
     -f: [Optional] Use spawn mode, default is disable.
     -s: [Optional] When spawn mode, start dump work after sleep few seconds. default is 10s.
     -d: [Optional] Enable deep search maybe detected more dex, but speed will be slower.
+    -P: [Optional] Prepend a Frida script to run before dexdump does. (e.g. rooting bypass script)
+    -A: [Optional] Append a Frida script to run after dexdump does.
+    -E: [Optional] Changes 'su -c cmd' to 'su 0 cmd' for emulators.
     -h: show help.
-    ```
+```
+
+### Example with prepend script (rooting bypass)
+```bash
+python3 main.py -f -n com.example.app -s 15 -P bypass.js
+```
+
+This will:
+1. Spawn the app
+2. Load bypass.js (e.g. rooting detection bypass)
+3. Resume the app
+4. Wait 15 seconds
+5. Dump all DEX files from memory
     
 - Or, loading as objection plugin
 
     1. clone this repo and move `frida_dexdump` into your plugins folder, eg:
-
-        ```
+```
         git clone https://github.com/hluwa/FRIDA-DEXDump ~/Downloads/FRIDA-DEXDump;
         mv ~/Downloads/FRIDA-DEXDump/frida_dexdump ~/.objection/plugins/dexdump
-        ```
+```
 
     2. start objection with `-P` or `--plugin-folder` your plugins folder, eg:
-
-        ```
+```
         objection -g com.app.name explore -P ~/.objection/plugins
-        ```
+```
 
     3. run command:
 
