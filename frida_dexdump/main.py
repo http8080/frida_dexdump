@@ -102,9 +102,18 @@ def search(api):
     return matches
 
 
-def dump(pkg_name, api, mds=None):
+def dump(pkg_name, api, mds=None, output_dir=None):
     if mds is None:
         mds = []
+    
+    # 출력 경로 결정 (기본값: 현재 작업 디렉토리)
+    if output_dir:
+        base_path = output_dir
+    else:
+        base_path = os.getcwd()
+    
+    save_path = os.path.join(base_path, pkg_name)
+    
     matches = api.scandex()
     for info in matches:
         try:
@@ -114,13 +123,14 @@ def dump(pkg_name, api, mds=None):
                 click.secho("[DEXDump]: Skip duplicate dex {}<{}>".format(info['addr'], md), fg="blue")
                 continue
             mds.append(md)
-            if not os.path.exists("./" + pkg_name + "/"):
-                os.mkdir("./" + pkg_name + "/")
+            if not os.path.exists(save_path):
+                os.makedirs(save_path)
             bs = dex_fix(bs)
-            with open(pkg_name + "/" + info['addr'] + ".dex", 'wb') as out:
+            dex_file = os.path.join(save_path, info['addr'] + ".dex")
+            with open(dex_file, 'wb') as out:
                 out.write(bs)
-            click.secho("[DEXDump]: DexSize={}, DexMd5={}, SavePath={}/{}/{}.dex"
-                        .format(hex(info['size']), md, os.getcwd(), pkg_name, info['addr']), fg='green')
+            click.secho("[DEXDump]: DexSize={}, DexMd5={}, SavePath={}"
+                        .format(hex(info['size']), md, dex_file), fg='green')
         except Exception as e:
             click.secho("[Except] - {}: {}".format(e, info), bg='yellow')
 
@@ -162,12 +172,13 @@ def choose(pid=None, pkg=None, spawn=False, device=None):
 
 
 def show_help():
-    help_str = "Usage: frida-dexdump -n <process> -p <pid> -f[enable spawn mode] -s <delay seconds> -d[enable deep search] -P <prepend script path> -A <append script path>\n\n" \
+    help_str = "Usage: frida-dexdump -n <process> -p <pid> -f[enable spawn mode] -s <delay seconds> -d[enable deep search] -o <output dir> -P <prepend script path> -A <append script path>\n\n" \
                "    -n: [Optional] Specify target process name, when spawn mode, it requires an application package name. If not specified, use frontmost application.\n" \
                "    -p: [Optional] Specify pid when multiprocess. If not specified, dump all.\n" \
                "    -f: [Optional] Use spawn mode, default is disable.\n" \
                "    -s: [Optional] When spawn mode, start dump work after sleep few seconds. default is 10s.\n" \
                "    -d: [Optional] Enable deep search maybe detected more dex, but speed will be slower.\n" \
+               "    -o: [Optional] Output directory for dumped DEX files. Default is current working directory.\n" \
                "    -P: [Optional] Prepend a Frida script to run before dexdump does.\n" \
                "    -A: [Optional] Append a Frida script to run after dexdump done.\n" \
                "    -E: [Optional] Changes 'su -c cmd' to 'su 0 cmd' for emulators.\n" \
@@ -194,9 +205,10 @@ def entry():
     prepend_script_path = None
     append_script_path = None
     enable_emulator_mode = False
+    output_dir = None
 
     try:
-        opts, args = getopt.getopt(sys.argv[1:], "hn:p:fEs:dP:A:")
+        opts, args = getopt.getopt(sys.argv[1:], "hn:p:fEs:dP:A:o:")
 
         def arg2int(v):
             try:
@@ -224,6 +236,8 @@ def entry():
                 exit(0)
             elif arg == '-E':
                 enable_emulator_mode = True
+            elif arg == '-o':
+                output_dir = os.path.abspath(value)
 
     except getopt.GetoptError:
         show_help()
@@ -281,7 +295,7 @@ def entry():
                 script.exports.switchmode(True)
                 logging.info("[DEXDump]: deep search mode is enable, maybe wait long time.")
 
-            dump(pname, script.exports, mds=[])
+            dump(pname, script.exports, mds=[], output_dir=output_dir)
 
             if append_script_path:
                 append_script = session.create_script(open(append_script_path, encoding='utf-8').read())
@@ -323,7 +337,7 @@ def entry():
                 script.exports.switchmode(True)
                 logging.info("[DEXDump]: deep search mode is enable, maybe wait long time.")
 
-            dump(pname, script.exports, mds=mds)
+            dump(pname, script.exports, mds=mds, output_dir=output_dir)
 
             if append_script_path:
                 append_script = session.create_script(open(append_script_path, encoding='utf-8').read())
